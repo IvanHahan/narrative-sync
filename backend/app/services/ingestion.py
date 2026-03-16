@@ -95,3 +95,52 @@ async def ingest_footage(media_file_id: str) -> None:
             except Exception:
                 pass
             raise
+
+
+async def ingest_narration(media_file_id: str) -> None:
+    """
+    Full ingestion pipeline for a narration media file:
+    1. Transcribe the audio using ASR (OpenAI Whisper)
+    2. Create NarrationSegment records in the database
+    """
+    from app.services.asr import transcribe_media
+
+    media_uuid = uuid.UUID(media_file_id)
+
+    async with AsyncSessionLocal() as db:
+        try:
+            # Load the media file record
+            result = await db.execute(
+                select(MediaFile).where(MediaFile.id == media_uuid)
+            )
+            media_file = result.scalar_one_or_none()
+            if media_file is None:
+                logger.error("Media file not found: %s", media_file_id)
+                return
+
+            media_file.status = "processing"
+            await db.commit()
+
+            # Run transcription - transcribe_media handles DB operations internally
+            logger.info("Starting transcription for narration file %s", media_file_id)
+            await transcribe_media(
+                media_file_id=media_uuid,
+                file_path=media_file.file_path,
+                db=db,
+            )
+
+            media_file.status = "processed"
+            await db.commit()
+            logger.info("Narration ingestion complete for %s", media_file_id)
+
+        except Exception as exc:
+            logger.error(
+                "Narration ingestion failed for %s: %s", media_file_id, exc, exc_info=True
+            )
+            try:
+                media_file.status = "failed"
+                media_file.error_msg = str(exc)[:2000]
+                await db.commit()
+            except Exception:
+                pass
+            raise

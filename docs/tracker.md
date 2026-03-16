@@ -79,12 +79,12 @@
 ## Milestone 3 — Speech Processing
 
 ### T-007 — ASR service (Whisper API)
-**Status:** `not-started`
+**Status:** `done` ✅
 **Description:** Transcribe narration video using OpenAI Whisper API, store timestamped segments.
 **Acceptance Criteria:**
-1. Given narration video, produces `narration_segments` records with `text`, `start_time`, `end_time`
-2. Each segment's word-level timestamps are stored
-3. `OPENAI_API_KEY` not logged
+1. ✅ Given narration video, produces `narration_segments` records with `text`, `start_time`, `end_time`
+2. ✅ Each segment's word-level timestamps are stored
+3. ✅ `OPENAI_API_KEY` not logged
 
 ---
 
