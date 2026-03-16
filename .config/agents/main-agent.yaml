@@ -1,0 +1,15 @@
+version: 1
+agent:
+  name: software-architect
+  extend: default
+  system_prompt_path: ./system-prompts/main.md
+  subagents:
+    planner:
+      path: ./planner.yaml
+      description: "Strategic planning agent that analyzes requests, creates actionable plans, and asks clarifying questions"
+    developer:
+      path: ./developer.yaml
+      description: "Expert software developer focused on writing clean, maintainable code - works on one small task at a time"
+    reviewer:
+      path: ./reviewer.yaml
+      description: "Code reviewer focused on quality, best practices, architectural coherence, and plan adherence"

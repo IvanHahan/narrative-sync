@@ -1,0 +1,7 @@
+version: 1
+agent:
+  name: developer
+  extend: default
+  system_prompt_path: ./system-prompts/developer.md
+  exclude_tools:
+    - "kimi_cli.tools.multiagent:Task"

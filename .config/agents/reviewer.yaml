@@ -1,0 +1,7 @@
+version: 1
+agent:
+  name: reviewer
+  extend: default
+  system_prompt_path: ./system-prompts/reviewer.md
+  exclude_tools:
+    - "kimi_cli.tools.multiagent:Task"
