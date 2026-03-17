@@ -7,7 +7,7 @@ Usage:
     uv run python scripts/transcribe_video.py <video_path> [options]
 
 Examples:
-    # Basic transcription (outputs JSON to stdout)
+    # Basic transcription (saves JSON next to video as video.json)
     uv run python scripts/transcribe_video.py /path/to/video.mp4
 
     # Save to file with SRT subtitle format
@@ -34,12 +34,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+from loguru import logger
+
+load_dotenv()  # Load environment variables from .env file if present
 # Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(message)s",
-)
-logger = logging.getLogger(__name__)
 
 
 def format_time(seconds: float) -> str:
@@ -97,6 +96,7 @@ async def transcribe_file(
     file_path: Path,
     api_key: str,
     word_timestamps: bool = False,
+    language: str | None = None,
 ) -> list[dict[str, Any]]:
     """
     Transcribe a video/audio file using OpenAI Whisper API.
@@ -105,6 +105,7 @@ async def transcribe_file(
         file_path: Path to the audio/video file
         api_key: OpenAI API key
         word_timestamps: Whether to include word-level timestamps
+        language: ISO-639-1 language code (e.g., 'en', 'es', 'fr'). Auto-detected if None.
 
     Returns:
         List of transcription segments with text and timestamps
@@ -113,8 +114,8 @@ async def transcribe_file(
 
     client = AsyncOpenAI(api_key=api_key)
 
-    logger.info("Transcribing: %s", file_path)
-    logger.info("Word timestamps: %s", word_timestamps)
+    logger.info("Transcribing: {}", file_path)
+    logger.info("Word timestamps: {}", word_timestamps)
 
     timestamp_granularities: list[str] = ["segment"]
     if word_timestamps:
@@ -126,6 +127,7 @@ async def transcribe_file(
             file=audio_file,
             response_format="verbose_json",
             timestamp_granularities=timestamp_granularities,  # type: ignore[arg-type]
+            language=language,
         )
 
     if not transcript.segments:
@@ -154,7 +156,7 @@ async def transcribe_file(
 
         segments.append(seg_data)
 
-    logger.info("Transcription complete: %d segments", len(segments))
+    logger.info("Transcription complete: {} segments", len(segments))
     return segments
 
 
@@ -164,17 +166,21 @@ async def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s video.mp4                          # Output JSON to stdout
-  %(prog)s video.mp4 -o result.json           # Save JSON to file
-  %(prog)s video.mp4 -f srt -o subs.srt       # Save as SRT subtitles
-  %(prog)s video.mp4 -f text -o transcript.txt # Save as plain text
+  %(prog)s video.mp4                          # Save JSON to video.json (same folder)
+  %(prog)s video.mp4 -o result.json           # Save JSON to explicit path
+  %(prog)s video.mp4 -f srt                   # Save SRT to video.srt (same folder)
+  %(prog)s video.mp4 -f srt -o subs.srt       # Save SRT to explicit path
+  %(prog)s video.mp4 -f text                  # Save plain text to video.txt
   %(prog)s video.mp4 -w                       # Include word timestamps
         """,
     )
 
     parser.add_argument("video_path", type=Path, help="Path to video/audio file")
     parser.add_argument(
-        "-o", "--output", type=Path, help="Output file (default: stdout)"
+        "-o",
+        "--output",
+        type=Path,
+        help="Output file (default: <video_dir>/<video_stem>.<ext> based on format)",
     )
     parser.add_argument(
         "-f",
@@ -194,6 +200,10 @@ Examples:
         help="OpenAI API key (or set OPENAI_API_KEY env var)",
     )
     parser.add_argument(
+        "--language",
+        help="ISO-639-1 language code (e.g., 'en', 'es', 'fr'). Auto-detected if omitted.",
+    )
+    parser.add_argument(
         "-v", "--verbose", action="store_true", help="Enable verbose logging"
     )
 
@@ -205,11 +215,11 @@ Examples:
     # Validate input file
     video_path = args.video_path
     if not video_path.exists():
-        logger.error("File not found: %s", video_path)
+        logger.error("File not found: {}", video_path)
         return 1
 
     if not video_path.is_file():
-        logger.error("Not a file: %s", video_path)
+        logger.error("Not a file: {}", video_path)
         return 1
 
     # Get API key
@@ -226,9 +236,10 @@ Examples:
             file_path=video_path,
             api_key=api_key,
             word_timestamps=args.word_timestamps,
+            language=args.language,
         )
     except Exception as exc:
-        logger.error("Transcription failed: %s", exc)
+        logger.error("Transcription failed: {}", exc)
         return 1
 
     # Format output
@@ -242,15 +253,16 @@ Examples:
         output = to_text(segments)
     else:
         # Should not reach here due to argparse choices
-        logger.error("Unknown format: %s", args.format)
+        logger.error("Unknown format: {}", args.format)
         return 1
 
+    # Determine output path: explicit flag, or same dir as input with format extension
+    format_ext = {"json": ".json", "srt": ".srt", "vtt": ".vtt", "text": ".txt"}
+    output_path: Path = args.output or video_path.with_suffix(format_ext[args.format])
+
     # Write output
-    if args.output:
-        args.output.write_text(output, encoding="utf-8")
-        logger.info("Output written to: %s", args.output)
-    else:
-        print(output)
+    output_path.write_text(output, encoding="utf-8")
+    logger.info("Output written to: {}", output_path)
 
     return 0
 
