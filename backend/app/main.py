@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import health, media, shots
+from app.api.routes import health, media, narration, shots
 from app.core.config import settings
 
 logging.basicConfig(
@@ -49,6 +49,7 @@ app.mount(
 app.include_router(health.router)
 app.include_router(media.router)
 app.include_router(shots.router)
+app.include_router(narration.router)
 
 
 @app.exception_handler(404)
